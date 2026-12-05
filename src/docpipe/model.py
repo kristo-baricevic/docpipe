@@ -85,7 +85,12 @@ class Manifest:
     unresolved: tuple[Gap, ...]
 
     def to_dict(self):
-        data = asdict(self)
+        # Represent immutable tuples as wire-format arrays at every nesting level.
+        def json_object(fields):
+            return {key: list(value) if isinstance(value, tuple) else value
+                    for key, value in fields}
+
+        data = asdict(self, dict_factory=json_object)
         data.update(schema_version=1, planner="byte-planner/v1",
                     offset_unit="unicode-code-point", text_sha256=digest(self.document.text.encode()))
         data["plan_id"] = fingerprint(data)
