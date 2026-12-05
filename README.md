@@ -108,6 +108,21 @@ External work is at least once. Use `job.work_key` as a downstream idempotency k
 
 **Crash demonstration.** Run `python examples/recover.py` with the package installed. A child worker commits A and B, starts C, and exits abruptly. The replacement worker retries C after lease expiry, then processes D. The example checks the independent invocation log, attempts and final outputs. [Executable reproduction](examples/recover.py) · [Queue and recovery tests](tests/test_jobs.py)
 
+## Release verification and upgrades
+
+Version 0.3.0 reads and writes manifest schema v1. Its SQLite store uses schema v2. Opening a docpipe v1 store creates the index used to find expired leases and advances the schema version in the same write transaction. The migration retains run IDs, work keys, outputs, retry times, live lease tokens, and external-effect markers. Newer, unsupported store versions raise an error on open.
+
+For an existing installation, stop the old workers, back up the SQLite database, install the new wheel and open the same database with the same namespace. Resume the existing run ID with its versioned handler. An old client cannot open a v2 database; restoring the pre-upgrade backup also restores the work state at the time of that backup. Reconcile any subsequent external effects before resuming from a backup.
+
+[Release CI](.github/workflows/ci.yml) builds the source distribution and then builds one wheel from it. Python 3.11 through 3.14 test that same wheel with Node 24. From a full Git checkout with Node 24 and the Python build frontend installed, reproduce one matrix entry:
+
+```sh
+python -m build
+bash scripts/verify-release.sh dist/docpipe_core-0.3.0-py3-none-any.whl
+```
+
+The gate installs into an empty environment outside the checkout and verifies the packaged schema, CLI and test suites. It replays the saved 0.2.0 manifest with the Node consumer. A second environment installs the pinned 0.2.0 source, seeds a live job database, upgrades to the candidate wheel and resumes the run. [Upgrade assertions](scripts/upgrade_probe.py)
+
 ## Scope and provenance
 
 Parsing and planning run independently. The optional single-host queue uses Python’s built-in SQLite driver.

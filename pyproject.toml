@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docpipe-core"
-version = "0.2.0"
+version = "0.3.0"
 description = "Document parsing and context-aware, byte-bounded chunk planning"
 requires-python = ">=3.11"
 readme = "README.md"

@@ -63,12 +63,18 @@ class SQLiteJobs:
                     result TEXT, error TEXT, PRIMARY KEY(run_id, ordinal),
                     UNIQUE(run_id, chunk_id))""")
                 db.execute("CREATE INDEX ready_jobs ON jobs(run_id,status,ordinal)")
-                db.execute("PRAGMA user_version=1")
+                version = 1
                 db.execute("PRAGMA application_id=1146114129")
-            elif version != 1:
+            elif version not in (1, 2):
                 raise ValueError(f"unsupported docpipe database version {version}")
             elif db.execute("PRAGMA application_id").fetchone()[0] != 1146114129:
                 raise ValueError("expected a docpipe queue database")
+            if version == 1:
+                # Only live leases participate in the recovery sweep. Keep historical
+                # jobs and stable work keys intact; DDL and version advance atomically.
+                db.execute("""CREATE INDEX expiring_leases ON jobs(run_id, expires)
+                              WHERE status='processing'""")
+                db.execute("PRAGMA user_version=2")
 
     @contextmanager
     def _transaction(self, *, write=True):

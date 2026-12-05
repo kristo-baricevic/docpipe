@@ -128,9 +128,21 @@ class QueueTests(unittest.TestCase):
         self.assertEqual((summary["succeeded"], summary["unresolved_spans"]), (1, 1))
         self.assertEqual(reopened.inputs(run)[2], m.to_dict())
 
+    def test_foreign_v1_database_is_never_migrated(self):
+        with sqlite3.connect(self.path) as db:
+            db.execute("PRAGMA user_version=1")
+            db.execute("PRAGMA application_id=7")
+            db.execute("DROP INDEX expiring_leases")
+        with self.assertRaisesRegex(ValueError, "expected a docpipe"):
+            SQLiteJobs(self.path)
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertFalse(db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='expiring_leases'").fetchone())
+
     def test_reject_future_schema(self):
         with sqlite3.connect(self.path) as db:
-            db.execute("PRAGMA user_version=2")
+            db.execute("PRAGMA user_version=3")
         with self.assertRaisesRegex(ValueError, "unsupported"):
             SQLiteJobs(self.path)
 
