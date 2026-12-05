@@ -56,8 +56,33 @@ The [v1 JSON Schema](src/docpipe/manifest-v1.schema.json) ships inside the wheel
 
 Schema v1 embeds the canonical text, source and text digests, parser and resolver versions, limits, spans, and coverage gaps. The plan ID is SHA-256 over sorted compact UTF-8 JSON before adding the ID. A chunk ID is local to that plan; persist the pair `(plan_id, chunk.id)`. A tenant identifier and access control belong to the host. Re-running with identical inputs produces identical manifests.
 
+## Durable jobs
+
+Submit an immutable manifest and a versioned handler name. Reopening the same database and resubmitting the same manifest, namespace, processor and configuration returns the same run ID, including after completion. A different retry policy on an existing run raises an error.
+
+```python
+from docpipe import Limits, parse, plan
+from docpipe.jobs import SQLiteJobs, Worker
+
+manifest = plan(parse(b"AAAABBBBCCCCDDDD", media_type="text/plain"), Limits(4, 4))
+store = SQLiteJobs("index.sqlite", namespace="handbooks")
+run = store.submit(manifest, processor="index/v1", max_attempts=3, retry_delay=5)
+
+def index(chunk, job):
+    return {"span": chunk.id, "body": chunk.owned.read(job.text)}
+
+counts = Worker(store, {"index/v1": index}, lease_seconds=60).drain(run)
+print(counts, store.records(run))
+```
+
+The job store commits the manifest and its chunks together. A claim increments one chunk’s attempt count and assigns a lease token. Handlers run outside the database transaction. For long operations, renew with `job.renew()` before the lease expires, or choose a lease longer than the longest blocking call. Result and success are one fenced write. Restart a worker by calling `drain(run)` again. It reclaims expired work and skips committed results. It returns when no chunk is ready; schedule it again for future retries or leases. Status is a snapshot; claiming performs recovery. Records are returned in source order. Inspect failed, reconciliation and unresolved-span counts before treating the output as complete.
+
+External work is at least once. Use `job.work_key` as a downstream idempotency key. For a non-idempotent operation, call `job.begin_effect()` **before dispatch**. If the handler fails or loses its lease after that point, the chunk requires reconciliation. Once an external result has been verified, `store.reconcile_result(run, chunk_id, result)` records it without calling the handler. Treat access to the SQLite file as access to every stored document and result; use host-level access controls.
+
+**Crash demonstration.** Run `python examples/recover.py` with the package installed. A child worker commits A and B, starts C, and exits abruptly. The replacement worker retries C after lease expiry, then processes D. The example checks the independent invocation log, attempts and final outputs. [Executable reproduction](examples/recover.py) · [Queue and recovery tests](tests/test_jobs.py)
+
 ## Scope and provenance
 
-This milestone covers parsing and planning. The later queue milestone adds persistent submissions, worker leases, retries and result recovery. No database, broker, AI provider, or application checkout is needed to use this version.
+Parsing and planning run independently. The optional single-host queue uses Python’s built-in SQLite driver.
 
 The planner adapts the [UTF-8 boundary selection](https://github.com/kristo-baricevic/legislation-tracker/blob/b0ca21265fbae62f30cc650451019f3ce378ca61/legislation-tracker-backend/apps/legislation/enhancements/reader_chunking.py#L14-L29) and [owned versus context distinction](https://github.com/kristo-baricevic/legislation-tracker/blob/b0ca21265fbae62f30cc650451019f3ce378ca61/legislation-tracker-backend/apps/legislation/enhancements/reader_batches.py#L579-L600) from Legislation Tracker. All examples use synthetic data.
