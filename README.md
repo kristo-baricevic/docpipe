@@ -56,6 +56,33 @@ The [v1 JSON Schema](src/docpipe/manifest-v1.schema.json) ships inside the wheel
 
 Schema v1 embeds the canonical text, source and text digests, parser and resolver versions, limits, spans, and coverage gaps. The plan ID is SHA-256 over sorted compact UTF-8 JSON before adding the ID. A chunk ID is local to that plan; persist the pair `(plan_id, chunk.id)`. A tenant identifier and access control belong to the host. Re-running with identical inputs produces identical manifests.
 
+## Node.js consumer with a host-owned queue
+
+The [passage indexer](examples/node/app.mjs) runs on Node.js 24+ using built-in SQLite. It accepts a schema-v1 manifest on stdin or from a file. Node owns the message queue, results table, and acknowledgement protocol. A saved manifest can be processed on a machine with Node alone.
+
+From the repo root, run this against a fresh database. Enqueuing the same four-chunk manifest twice deliberately creates eight deliveries.
+
+```sh
+db_dir=$(mktemp -d)
+db="$db_dir/index.sqlite"
+run=$(node examples/node/app.mjs enqueue "$db" handbook examples/node/fixtures/manifest.json)
+node examples/node/app.mjs enqueue "$db" handbook examples/node/fixtures/manifest.json
+node examples/node/app.mjs work "$db" handbook "$run"
+```
+
+Expected counters: **8 deliveries, 4 committed, 4 duplicates**. Results appear in source order. To export the same manifest directly from the installed Python CLI:
+
+```sh
+docpipe --media-type text/markdown --target 32 --maximum 64 < examples/node/fixtures/handbook.md |
+  node examples/node/app.mjs enqueue "$db" handbook -
+```
+
+1. **Read coordinates.** Verify the canonical-text and plan digests. Convert the text to Unicode code points once and use the same half-open spans for both owned text and context. The fixture places an emoji before two identical sentences containing a decomposed accent. Their spans are `[6, 19)` and `[24, 37)`; the second inherits an extra heading. [Manifest validation and slicing](examples/node/manifest.mjs#L25-L55)
+2. **Commit a result.** Every delivery derives the same work key for the same workspace, plan, processor version, configuration and chunk. A unique database key makes duplicate inserts harmless, including from independent connections. [Host result transaction](examples/node/queue.mjs#L52-L68)
+3. **Acknowledge afterward.** If a process exits between commit and acknowledgement, the next process can receive that message again. The unique constraint preserves the existing result. This guarantee covers the local result insert; external side effects need their own idempotency contract. [Worker loop](examples/node/queue.mjs#L78-L88)
+
+Run `node --test examples/node/consumer.test.mjs` for Node-only coverage. With Node 24+ and the installed `docpipe` executable on PATH, the Python suite also exports a live manifest and compares every work key and citation against the Node results.
+
 ## Durable jobs
 
 Submit an immutable manifest and a versioned handler name. Reopening the same database and resubmitting the same manifest, namespace, processor and configuration returns the same run ID, including after completion. A different retry policy on an existing run raises an error.
