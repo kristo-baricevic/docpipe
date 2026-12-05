@@ -1,0 +1,5 @@
+<inventory>
+  <row><warehouse rowspan="2">North</warehouse><bin>A1</bin><quantity>100</quantity></row>
+  <row><bin>B2</bin><quantity>200</quantity></row>
+  <row><warehouse>South</warehouse><bin>C3</bin><quantity>300</quantity></row>
+</inventory>

@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "planner",
+    "resolver",
+    "offset_unit",
+    "document",
+    "limits",
+    "text_sha256",
+    "plan_id",
+    "chunks",
+    "unresolved"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "planner": {
+      "type": "string"
+    },
+    "resolver": {
+      "type": "string"
+    },
+    "offset_unit": {
+      "const": "unicode-code-point"
+    },
+    "document": {
+      "type": "object",
+      "required": [
+        "text",
+        "parser",
+        "source_sha256",
+        "source_id",
+        "revision",
+        "regions"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "parser": {
+          "type": "string"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/region"
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "target_owned_bytes",
+        "max_input_bytes"
+      ],
+      "properties": {
+        "target_owned_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_input_bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "text_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "plan_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/chunk"
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gap"
+      }
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "region": {
+      "type": "object",
+      "required": [
+        "span",
+        "role",
+        "parents"
+      ],
+      "properties": {
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "role": {
+          "type": "string"
+        },
+        "parents": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "chunk": {
+      "type": "object",
+      "required": [
+        "id",
+        "owned",
+        "context",
+        "input_bytes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "owned": {
+          "$ref": "#/$defs/span"
+        },
+        "context": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/span"
+          }
+        },
+        "input_bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "required": [
+        "span",
+        "reason"
+      ],
+      "properties": {
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

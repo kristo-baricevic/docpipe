@@ -1,0 +1,17 @@
+{
+  "handbook": {
+    "text": "# Handbook\n## Receiving\nScan each carton.\n## Shipping\nScan each carton.\n",
+    "records": [
+      [[24, 42], [[0, 11], [11, 24]]],
+      [[54, 72], [[0, 11], [42, 54]]]
+    ]
+  },
+  "stock": {
+    "text": "North\nA1\n100\nB2\n200\nSouth\nC3\n300\n",
+    "records": [
+      [[9, 13], [[0, 6], [6, 9]]],
+      [[16, 20], [[0, 6], [13, 16]]],
+      [[29, 33], [[20, 26], [26, 29]]]
+    ]
+  }
+}
