@@ -2,6 +2,28 @@
 
 A Python library and JSON CLI for parsing a document and dividing its canonical text into byte-bounded chunks with exact source coordinates. One pure planner handles plain text, Markdown, and application-defined XML projections. No runtime dependencies; Python 3.11 or later.
 
+## Vision and goal
+
+Make document processing portable across applications. A parser should be able to produce a plan once, a worker in another language should be able to execute it, and a reader should be able to trace the result back to the same passage. If processing stops halfway through, the host should know exactly what finished and what still needs attention.
+
+The unit of exchange is a versioned **manifest**. It identifies the source text, assigns each passage to a chunk or records why it could not fit, and distinguishes text a worker must process from context it needs to interpret it. This lets a handbook indexer inherit a heading and an inventory processor inherit a warehouse label while using the same planner. The application owns those domain rules, its output format, its credentials and its choice of queue.
+
+**Available in 0.3.0.** Use the parser and planner directly in Python, export a portable JSON manifest, or run the chunks through the optional SQLite worker. The Node example consumes a saved manifest through its own queue. [Python integration](#integration) · [Node integration](#nodejs-consumer-with-a-host-owned-queue) · [Durable jobs](#durable-jobs)
+
+## Roadmap
+
+The first five implementation milestones are complete. The next step is to use the released design in an independent application and measure where it falls short. The items below are planned work.
+
+| Next step | What will demonstrate it works |
+| --- | --- |
+| **Integrate a real downstream app.** Choose a document workflow outside this repository. | Install the built package, process representative documents with the app’s handler, follow citations back to source, and resume an interrupted run. Record document sizes, processing time and any app-specific workaround. |
+| **Support immutable external text references.** Allow a host to keep large canonical texts in its own storage. | Python and Node resolve a reference through the host, verify its digest before slicing, and produce the same passages as the inline manifest. Missing or changed content fails explicitly. Existing inline manifests still replay. |
+| **Allow custom size counters and split boundaries.** Let a host budget in tokens or bytes, including its request framing, and prefer boundaries such as rows or paragraphs. | Run the same input under the default byte policy and a versioned custom policy. Verify that every rendered chunk fits its declared budget and that every source interval is owned once or recorded as unresolved. |
+| **Distinguish required and optional context.** Let a resolver declare which references a processor must see and which merely help. | Under a tight budget, report omitted optional context. If required context cannot fit, mark the passage unresolved. Test both outcomes on the same document. |
+| **Prepare a public package release.** Confirm redistribution rights for adapted code, select a license, and publish a tagged release and its distributions to PyPI. | Verify the license and provenance in the distributions. Install the published version in an empty project and run the saved-manifest replay and database upgrade checks against it. |
+
+**Longer-term options.** Add PDF or OCR adapters when a consumer can supply representative files and expected source locations. Add a PostgreSQL job store or a broker integration when a workload needs multi-host workers. Consider a network service if a consumer needs remote parsing and cannot embed the package or run the CLI. Keep these optional so a local indexer can continue to run with Python alone.
+
 ## Run the two consumers
 
 From the repository root:
